@@ -2,7 +2,7 @@
 
 Terima kasih sudah mau membantu. Laporan bug, ide, perbaikan dokumentasi, dan kode semuanya diterima. Issue dan pull request boleh ditulis dalam bahasa Indonesia atau Inggris.
 
-Yang paling dibutuhkan sekarang: orang yang mencoba Kilat di Windows asli dan di Wayland.
+Yang paling dibutuhkan sekarang: orang yang mencoba Kilat di Windows asli dan di KDE Plasma.
 
 ## Melaporkan bug atau mengusulkan fitur
 

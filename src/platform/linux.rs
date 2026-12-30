@@ -356,6 +356,107 @@ pub fn cleanup() {
     let _ = std::fs::remove_file(sock());
 }
 
+// ---- Fokus di X11 dan XWayland ------------------------------------------------
+// GNOME menolak fokus jendela yang tampil lagi dengan catatan waktu lama. Jadi
+// sebelum tampil, Kilat memperbarui waktunya, lalu meminta fokus sebagai
+// tindakan langsung pengguna.
+
+struct X {
+    conn: x11rb::rust_connection::RustConnection,
+    root: u32,
+    probe: u32,
+    user_time: u32,
+    active: u32,
+}
+static X11: std::sync::Mutex<Option<X>> = std::sync::Mutex::new(None);
+
+type XResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn with_x<T>(f: impl FnOnce(&X) -> XResult<T>) -> Option<T> {
+    use x11rb::{connection::Connection, protocol::xproto::*, wrapper::ConnectionExt as _};
+    let mut g = X11.lock().ok()?;
+    if g.is_none() {
+        let open = || -> XResult<X> {
+            let (conn, n) = x11rb::connect(None)?;
+            let root = conn.setup().roots[n].root;
+            let probe = conn.generate_id()?;
+            let aux = CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE);
+            conn.create_window(0, probe, root, -10, -10, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &aux)?;
+            let user_time = conn.intern_atom(false, b"_NET_WM_USER_TIME")?.reply()?.atom;
+            let active = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW")?.reply()?.atom;
+            conn.sync()?;
+            Ok(X { conn, root, probe, user_time, active })
+        };
+        *g = open().ok();
+    }
+    let r = f(g.as_ref()?);
+    if r.is_err() {
+        // Sambungan putus: buka lagi di kesempatan berikutnya.
+        *g = None;
+    }
+    r.ok()
+}
+
+impl X {
+    /// Waktu server sekarang, diambil dari peristiwa yang kita picu sendiri.
+    fn now(&self) -> XResult<u32> {
+        use x11rb::{
+            connection::Connection,
+            protocol::{Event, xproto::*},
+            wrapper::ConnectionExt as _,
+        };
+        self.conn.change_property8(PropMode::REPLACE, self.probe, AtomEnum::WM_NAME, AtomEnum::STRING, &[])?;
+        self.conn.flush()?;
+        loop {
+            if let Event::PropertyNotify(e) = self.conn.wait_for_event()? {
+                return Ok(e.time);
+            }
+        }
+    }
+}
+
+fn xid(w: &winit::window::Window) -> Option<u32> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match w.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Xlib(h) => Some(h.window as u32),
+        RawWindowHandle::Xcb(h) => Some(h.window.get()),
+        _ => None,
+    }
+}
+
+/// Dipanggil tepat sebelum jendela ditampilkan.
+pub fn before_show(w: &winit::window::Window) {
+    use x11rb::{connection::Connection, protocol::xproto::*, wrapper::ConnectionExt as _};
+    let Some(id) = xid(w) else { return };
+    with_x(|x| {
+        let t = x.now()?;
+        x.conn.change_property32(PropMode::REPLACE, id, x.user_time, AtomEnum::CARDINAL, &[t])?;
+        x.conn.flush()?;
+        Ok(())
+    });
+}
+
+/// Minta fokus. `false` kalau jendela ini bukan jendela X11.
+pub fn take_focus(w: &winit::window::Window) -> bool {
+    use x11rb::{connection::Connection, protocol::xproto::*};
+    let Some(id) = xid(w) else { return false };
+    with_x(|x| {
+        // Angka 2: permintaan langsung dari pengguna, bukan dari program.
+        let e = ClientMessageEvent::new(32, id, x.active, [2, x.now()?, 0, 0, 0]);
+        x.conn.send_event(false, x.root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, e)?;
+        x.conn.flush()?;
+        Ok(())
+    })
+    .is_some()
+}
+
+/// Fokus menurut server, bukan menurut peristiwa terakhir yang kita terima.
+pub fn focused(w: &winit::window::Window) -> Option<bool> {
+    use x11rb::protocol::xproto::ConnectionExt;
+    let id = xid(w)?;
+    with_x(|x| Ok(x.conn.get_input_focus()?.reply()?.focus == id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

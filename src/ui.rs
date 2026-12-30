@@ -78,7 +78,7 @@ pub struct App {
     cfg_time: Option<SystemTime>,
     has_selection: bool,
     hidden_once: bool,
-    focus_try: Instant,
+    focus_try: Option<Instant>,
 }
 
 fn cfg_time() -> Option<SystemTime> {
@@ -113,7 +113,7 @@ impl App {
             cfg_time: cfg_time(),
             has_selection: false,
             hidden_once: false,
-            focus_try: Instant::now(),
+            focus_try: None,
             b,
         };
         a.apply_theme(ctx, &cfg);
@@ -187,8 +187,7 @@ impl App {
         }
         if let Some(w) = frame.winit_window() {
             place(w);
-            #[cfg(windows)]
-            platform::off_taskbar(w);
+            platform::before_show(w);
             #[cfg(windows)]
             if self.b.flat {
                 // Windows 11 membulatkan sudutnya sendiri.
@@ -203,8 +202,8 @@ impl App {
         self.b.visible = true;
         self.had_focus = false;
         self.shown_at = Instant::now();
+        self.focus_try = None;
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
-        ctx.send_viewport_cmd(ViewportCommand::Focus);
         ctx.request_repaint();
     }
 
@@ -490,7 +489,8 @@ impl eframe::App for App {
             self.asked = self.b.shared.query(&self.query, self.filter);
         }
         if sig & TOGGLE != 0 {
-            if self.b.visible { self.hide(ctx) } else { self.show(ctx, frame) }
+            // Terbuka tapi belum pernah dapat fokus berarti pengguna belum bisa memakainya: munculkan lagi.
+            if self.b.visible && self.had_focus { self.hide(ctx) } else { self.show(ctx, frame) }
         }
     }
 
@@ -512,7 +512,8 @@ impl eframe::App for App {
         }
         let cfg_anim = self.b.shared.cfg.read().map_or(true, |c| c.animasi);
         let cfg_close = self.b.shared.cfg.read().map_or(true, |c| c.tutup_saat_pindah);
-        let focused = ctx.input(|i| i.viewport().focused);
+        // Status dari egui bisa basi sesudah jendela disembunyikan, jadi tanya server dulu.
+        let focused = frame.winit_window().and_then(|w| platform::focused(&w)).or_else(|| ctx.input(|i| i.viewport().focused));
         if focused == Some(true) {
             self.had_focus = true;
         } else if focused == Some(false) && self.had_focus && cfg_close {
@@ -521,9 +522,11 @@ impl eframe::App for App {
         }
         if !self.had_focus && self.shown_at.elapsed() < Duration::from_secs(1) {
             // Sistem kadang menolak permintaan fokus pertama; ulangi sebentar.
-            if self.focus_try.elapsed() > Duration::from_millis(70) {
-                self.focus_try = Instant::now();
-                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            if self.focus_try.is_none_or(|t| t.elapsed() > Duration::from_millis(70)) {
+                self.focus_try = Some(Instant::now());
+                if !frame.winit_window().is_some_and(|w| platform::take_focus(&w)) {
+                    ctx.send_viewport_cmd(ViewportCommand::Focus);
+                }
             }
             ctx.request_repaint_after(Duration::from_millis(75));
         }

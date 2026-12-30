@@ -8,7 +8,7 @@ _Kilat is a fast, native launcher for Windows and Linux, written in Rust. It fin
 
 ![Hasil pencarian Kilat dengan pratinjau dokumen](docs/screenshot.png)
 
-> **Status 0.1.x.** Sudah diuji di Linux (X11). Versi Windows baru diuji lewat Wine, belum di Windows 10 atau 11 asli. Kalau ada yang aneh, [laporkan di Issues](https://github.com/prayogisatya-ofc/kilat/issues/new/choose).
+> **Status 0.1.x.** Sudah diuji di Linux, dengan GNOME di X11 dan Wayland. Versi Windows baru diuji lewat Wine, belum di Windows 10 atau 11 asli. Kalau ada yang aneh, [laporkan di Issues](https://github.com/prayogisatya-ofc/kilat/issues/new/choose).
 
 ## Fitur
 
@@ -90,8 +90,8 @@ Laporan bug, ide, dan pull request diterima. Baca [CONTRIBUTING.md](CONTRIBUTING
 3. Commit, lalu buat tag:
 
 ```sh
-git tag v0.1.1
-git push origin main v0.1.1
+git tag v0.1.2
+git push origin main v0.1.2
 ```
 
 GitHub Actions membangun versi Windows dan Linux, lalu membuat **draft** di halaman Releases. Periksa filenya, lalu klik **Publish release**.

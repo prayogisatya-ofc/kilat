@@ -236,7 +236,7 @@ fn from_file_info(target: &str) -> Option<ColorImage> {
 }
 
 /// Sembunyikan dari taskbar dan Alt+Tab. Diulang tiap kali dibuka karena Windows melupakannya.
-pub fn off_taskbar(w: &winit::window::Window) {
+fn off_taskbar(w: &winit::window::Window) {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     if let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) {
         let h = HWND(h.hwnd.get() as _);
@@ -289,6 +289,16 @@ pub fn cursor() -> Option<(i32, i32)> {
 }
 
 pub fn cleanup() {}
+
+pub fn before_show(w: &winit::window::Window) {
+    off_taskbar(w);
+}
+pub fn take_focus(_: &winit::window::Window) -> bool {
+    false
+}
+pub fn focused(_: &winit::window::Window) -> Option<bool> {
+    None
+}
 
 pub fn can_set_shortcut() -> bool {
     false

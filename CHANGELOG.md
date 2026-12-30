@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Di GNOME Wayland, Kilat selalu muncul dan siap diketik saat dibuka lagi. Sebelumnya, sesudah ditutup dengan Esc, pintasan kadang harus ditekan dua kali.
+
 ## 0.1.1
 
 - Paket `.deb` untuk Ubuntu, Zorin, Mint, dan Debian. Kilat jalan otomatis saat login.
