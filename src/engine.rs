@@ -282,7 +282,7 @@ impl Shared {
             sort(&mut apps, if all { 5 } else { 60 });
         }
         if all {
-            sys = commands(platform::autostart)
+            sys = commands(platform::autostart, &cfg.pintasan)
                 .into_iter()
                 .filter_map(|(mut it, keys)| {
                     let s = keys.split('|').map(|k| matcher::score_all(k, k, toks, false)).fold(0.0, f32::max);
@@ -490,7 +490,7 @@ fn file_item(ix: &FileIndex, i: u32, score: f32) -> Item {
     }
 }
 
-fn commands(autostart: impl Fn() -> bool) -> Vec<(Item, &'static str)> {
+fn commands(autostart: impl Fn() -> bool, key: &str) -> Vec<(Item, &'static str)> {
     let c = |title: &str, sub: &str, s: Sys, keys| {
         let it = Item {
             id: format!("sys:{s:?}"),
@@ -506,7 +506,7 @@ fn commands(autostart: impl Fn() -> bool) -> Vec<(Item, &'static str)> {
         (it, keys)
     };
     let auto = autostart();
-    vec![
+    let mut v = vec![
         c("Kunci layar", "Komputer tetap menyala", Sys::Lock, "kunci layar|lock screen"),
         c("Tidurkan komputer", "Pekerjaan tetap tersimpan di memori", Sys::Sleep, "tidur|sleep|suspend"),
         c("Mulai ulang komputer", "Semua aplikasi akan ditutup", Sys::Restart, "mulai ulang komputer|restart|reboot"),
@@ -524,5 +524,14 @@ fn commands(autostart: impl Fn() -> bool) -> Vec<(Item, &'static str)> {
             "jalankan kilat saat login|autostart|startup",
         ),
         c("Tutup Kilat sepenuhnya", "Pintasan papan ketik ikut berhenti", Sys::Quit, "tutup kilat sepenuhnya|keluar kilat|quit kilat"),
-    ]
+    ];
+    if !cfg!(windows) {
+        v.push(c(
+            &format!("Pasang pintasan {key}"),
+            "Lewat pengaturan keyboard sistem",
+            Sys::Shortcut,
+            "pasang pintasan|pasang shortcut|pintasan keyboard",
+        ));
+    }
+    v
 }

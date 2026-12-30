@@ -17,7 +17,7 @@ body:
     attributes:
       label: Langkah untuk mengulang
       placeholder: |
-        1. Tekan Alt+Space
+        1. Buka Kilat
         2. Ketik ...
     validations:
       required: true

@@ -242,6 +242,7 @@ pub fn sys_glyph(s: crate::model::Sys) -> char {
         Theme(_) => '\u{e6c8}',
         Settings => '\u{e272}',
         Autostart => '\u{e676}',
+        Shortcut => '\u{e782}',
         Quit => '\u{e4f8}',
     }
 }

@@ -4,8 +4,17 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 BIN=./kilat
-[ -f "$BIN" ] || BIN=./target/release/kilat
-[ -f "$BIN" ] || { echo "File 'kilat' tidak ditemukan. Jalankan dulu: cargo build --release"; exit 1; }
+if [ ! -f "$BIN" ]; then
+  # Dijalankan dari kode sumber: belum ada program jadinya.
+  if ! command -v cargo >/dev/null; then
+    echo "Ini folder kode sumber, jadi Kilat perlu dikompilasi dan butuh Rust (https://rustup.rs)."
+    echo "Lebih mudah: unduh versi jadi di https://github.com/prayogisatya-ofc/kilat/releases/latest"
+    exit 1
+  fi
+  echo "Mengompilasi Kilat, tunggu beberapa menit..."
+  cargo build --release
+  BIN=./target/release/kilat
+fi
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 TUJUAN="$HOME/.local/bin/kilat"
@@ -35,28 +44,5 @@ if tanya "Jalankan Kilat otomatis saat login?"; then
   printf '[Desktop Entry]\nType=Application\nName=Kilat\nExec="%s" --latar\nX-GNOME-Autostart-enabled=true\n' "$TUJUAN" > "$A/kilat.desktop"
 fi
 
-if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
-  if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]] && command -v gsettings >/dev/null; then
-    echo "Di Wayland, pintasan harus dipasang lewat pengaturan sistem."
-    if tanya "Pasang Alt+Space sekarang? (Menu jendela GNOME yang memakai Alt+Space akan dilepas)"; then
-      S=org.gnome.settings-daemon.plugins.media-keys
-      P=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kilat/
-      L=$(gsettings get $S custom-keybindings)
-      case "$L" in
-        *"$P"*) ;;
-        "@as []"|"[]") gsettings set $S custom-keybindings "['$P']" ;;
-        *) gsettings set $S custom-keybindings "${L%]}, '$P']" ;;
-      esac
-      gsettings set $S.custom-keybinding:$P name Kilat
-      gsettings set $S.custom-keybinding:$P command "$TUJUAN"
-      gsettings set $S.custom-keybinding:$P binding '<Alt>space'
-      gsettings set org.gnome.desktop.wm.keybindings activate-window-menu '[]'
-      echo "Alt+Space siap dipakai."
-    fi
-  else
-    echo "Di Wayland, buka pengaturan pintasan keyboard di desktop Anda, lalu arahkan Alt+Space ke: $TUJUAN"
-  fi
-fi
-
 setsid "$TUJUAN" --latar >/dev/null 2>&1 &
-echo "Kilat sudah jalan. Tekan Alt+Space, atau jalankan: $TUJUAN"
+echo "Kilat sudah jalan. Tekan Win+Space, atau jalankan: $TUJUAN"

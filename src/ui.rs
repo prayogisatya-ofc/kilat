@@ -88,7 +88,6 @@ fn cfg_time() -> Option<SystemTime> {
 impl App {
     pub fn new(ctx: &egui::Context, b: Boot) -> App {
         theme::install_fonts(ctx);
-        let toast = b.notice.clone().map(|m| (m, false, Instant::now()));
         let cfg = b.shared.config();
         let s = b.shared.clone();
         let mut a = App {
@@ -103,7 +102,7 @@ impl App {
             scroll_to_sel: false,
             enter: None,
             confirm: None,
-            toast,
+            toast: None,
             shown_at: Instant::now(),
             had_focus: false,
             height: HEAD,
@@ -197,6 +196,10 @@ impl App {
                 w.set_corner_preference(CornerPreference::Round);
             }
         }
+        // Kabar dari awal jalan ditunda sampai jendelanya terlihat.
+        if let Some(m) = self.b.notice.take() {
+            self.say(m, false);
+        }
         self.b.visible = true;
         self.had_focus = false;
         self.shown_at = Instant::now();
@@ -284,6 +287,14 @@ impl App {
                             self.say(if on { "Kilat akan jalan saat login" } else { "Kilat tidak lagi jalan saat login" }.into(), true);
                         }
                         self.ask();
+                        r
+                    }
+                    Sys::Shortcut => {
+                        let key = self.b.shared.config().pintasan;
+                        let r = platform::install_shortcut(&key);
+                        if r.is_ok() {
+                            self.say(format!("{key} siap dipakai"), true);
+                        }
                         r
                     }
                     Sys::Quit => {

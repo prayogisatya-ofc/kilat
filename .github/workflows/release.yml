@@ -16,7 +16,7 @@ jobs:
         include:
           - os: windows-latest
             nama: windows-x86_64
-          - os: ubuntu-22.04 # sistem tertua yang didukung, supaya jalan di sana juga
+          - os: ubuntu-22.04
             nama: linux-x86_64
     runs-on: ${{ matrix.os }}
     defaults:
@@ -37,7 +37,16 @@ jobs:
 
       - run: cargo test --release --locked
 
-      - run: cargo build --release --locked
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        run: cargo build --release --locked
+
+      # zig menyasar glibc 2.31, supaya jalan di Ubuntu 20.04 dan Debian 11 ke atas.
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          pip install ziglang==0.17.1 cargo-zigbuild
+          cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.31
 
       - name: Kemas
         run: |
@@ -49,8 +58,12 @@ jobs:
           else
             mkdir "$NAMA/assets"
             cp assets/kilat.svg "$NAMA/assets/"
-            cp target/release/kilat pasang.sh "$NAMA/"
+            cp target/x86_64-unknown-linux-gnu/release/kilat pasang.sh "$NAMA/"
             tar czf "dist/$NAMA.tar.gz" "$NAMA"
+            scripts/deb.sh "$NAMA/kilat" dist
+            sudo apt-get update
+            sudo apt-get install -y ./dist/*.deb
+            kilat --version
           fi
 
       - uses: actions/upload-artifact@v7
@@ -78,7 +91,9 @@ jobs:
           cat > catatan.md <<'CATATAN'
           **Windows 10/11:** ekstrak file `.zip` ke folder yang tetap, lalu klik dua kali `kilat.exe`. Kalau muncul peringatan "Unknown publisher", pilih *More info*, lalu *Run anyway*.
 
-          **Linux:** ekstrak file `.tar.gz`, lalu jalankan `./pasang.sh`.
+          **Ubuntu, Zorin, Mint, Debian:** unduh file `.deb`, lalu klik dua kali atau jalankan `sudo apt install ./nama-file.deb`. Buka Kilat dari menu aplikasi.
+
+          **Linux lain:** ekstrak file `.tar.gz`, lalu jalankan `./pasang.sh`.
           CATATAN
-          (cd dist && sha256sum kilat-* > SHA256SUMS.txt)
+          (cd dist && sha256sum kilat* > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" --draft --title "Kilat $GITHUB_REF_NAME" --notes-file catatan.md --generate-notes dist/*

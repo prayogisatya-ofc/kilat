@@ -1,11 +1,14 @@
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const DEFAULT_TOML: &str = r##"# Pengaturan Kilat. Simpan file ini, lalu buka Kilat lagi; perubahan langsung terbaca.
+/// Windows memesan Win+Space untuk ganti bahasa dan tidak mengizinkan aplikasi memakainya.
+pub const DEFAULT_KEY: &str = if cfg!(windows) { "Alt+Space" } else { "Win+Space" };
+
+const TEMPLATE: &str = r##"# Pengaturan Kilat. Simpan file ini, lalu buka Kilat lagi; perubahan langsung terbaca.
 # Khusus `pintasan`: keluar dari Kilat dulu, lalu jalankan lagi.
 
-# Tombol untuk memunculkan Kilat, misalnya "Alt+Space", "Ctrl+Space", "Super+K".
-pintasan = "Alt+Space"
+# Tombol untuk memunculkan Kilat, misalnya "Alt+Space", "Ctrl+Space", "Win+K".
+pintasan = "{TOMBOL}"
 
 # "otomatis" ikut sistem, atau "gelap" / "terang".
 tema = "otomatis"
@@ -49,6 +52,10 @@ ddg = ["DuckDuckGo", "https://duckduckgo.com/?q={q}"]
 tokped = ["Tokopedia", "https://www.tokopedia.com/search?q={q}"]
 "##;
 
+pub fn default_toml() -> String {
+    TEMPLATE.replace("{TOMBOL}", DEFAULT_KEY)
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(default)]
 pub struct Config {
@@ -70,7 +77,7 @@ impl Default for Config {
     fn default() -> Self {
         // `situs` kosong di sini; file bawaan yang mengisinya.
         Config {
-            pintasan: "Alt+Space".into(),
+            pintasan: DEFAULT_KEY.into(),
             tema: "otomatis".into(),
             langit: "otomatis".into(),
             animasi: true,
@@ -99,7 +106,7 @@ pub fn config_path() -> PathBuf {
 /// Kembalikan pengaturan, dan pesan kalau filenya tidak bisa dibaca.
 pub fn load() -> (Config, Option<String>) {
     let p = config_path();
-    let default = || toml::from_str(DEFAULT_TOML).unwrap_or_default();
+    let default = || toml::from_str(&default_toml()).unwrap_or_default();
     match std::fs::read_to_string(&p) {
         Ok(s) => match toml::from_str(s.trim_start_matches('\u{feff}')) {
             Ok(c) => (c, None),
@@ -110,7 +117,7 @@ pub fn load() -> (Config, Option<String>) {
         },
         Err(_) => {
             let _ = std::fs::create_dir_all(config_dir());
-            let _ = std::fs::write(&p, DEFAULT_TOML);
+            let _ = std::fs::write(&p, default_toml());
             (default(), None)
         }
     }
@@ -119,7 +126,7 @@ pub fn load() -> (Config, Option<String>) {
 /// Ubah satu nilai tanpa mengusik komentar pengguna.
 pub fn set_str(key: &str, val: &str) -> std::io::Result<()> {
     let p = config_path();
-    let s = std::fs::read_to_string(&p).unwrap_or_else(|_| DEFAULT_TOML.into());
+    let s = std::fs::read_to_string(&p).unwrap_or_else(|_| default_toml());
     std::fs::write(p, with_value(&s, key, val))
 }
 
@@ -147,16 +154,16 @@ mod tests {
     use super::*;
     #[test]
     fn bawaan_terbaca() {
-        let c: Config = toml::from_str(DEFAULT_TOML).unwrap();
+        let c: Config = toml::from_str(&default_toml()).unwrap();
         assert_eq!(c.situs["yt"].0, "YouTube");
         assert_eq!(c.pintasan, Config::default().pintasan);
     }
     #[test]
     fn ubah_tema_menjaga_komentar() {
-        let s = with_value(DEFAULT_TOML, "tema", "gelap");
+        let s = with_value(&default_toml(), "tema", "gelap");
         let c: Config = toml::from_str(&s).unwrap();
         assert_eq!(c.tema, "gelap");
-        assert_eq!(s.lines().count(), DEFAULT_TOML.lines().count());
+        assert_eq!(s.lines().count(), default_toml().lines().count());
         let c: Config = toml::from_str(&with_value("[situs]\n", "tema", "terang")).unwrap();
         assert_eq!(c.tema, "terang");
     }

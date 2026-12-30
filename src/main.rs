@@ -28,6 +28,8 @@ const HELP: &str = "Kilat, launcher untuk Linux dan Windows
   kilat            Buka Kilat (atau tutup, kalau sedang terbuka)
   kilat --latar    Jalan di latar belakang, menunggu pintasan
   kilat --keluar   Hentikan Kilat yang sedang jalan
+  kilat --pasang-pintasan   Pasang pintasan di pengaturan GNOME (Linux)
+  kilat --lepas-pintasan    Kembalikan pengaturan pintasan GNOME (Linux)
   kilat --uji KATA Cari sekali dari terminal, tanpa jendela
 ";
 
@@ -44,6 +46,21 @@ fn main() {
     }
     if has("--keluar") {
         platform::signal("quit");
+        return;
+    }
+    if has("--pasang-pintasan") {
+        let key = config::load().0.pintasan;
+        match platform::install_shortcut(&key) {
+            Ok(()) => println!("{key} siap dipakai."),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    if has("--lepas-pintasan") {
+        platform::remove_shortcut();
         return;
     }
     if let Some(i) = args.iter().position(|a| a == "--uji") {
@@ -70,20 +87,18 @@ fn gui(background: bool) -> eframe::Result {
     let signal = Arc::new(AtomicU8::new(0));
 
     let hotkey = cfg.pintasan.clone();
-    let manager = if wayland {
-        if !background {
-            notice = notice.or(Some("Di Wayland, pasang pintasan sistem ke perintah: kilat".into()));
-        }
-        None
+    // Pintasan yang dipasang di pengaturan sistem memanggil `kilat` sendiri.
+    let shortcut = if platform::can_set_shortcut() {
+        platform::ensure_shortcut(&hotkey).map(|_| None)
+    } else if wayland {
+        Err(format!("Di Wayland, arahkan {hotkey} ke perintah kilat di pengaturan keyboard."))
     } else {
-        match register(&hotkey) {
-            Ok(m) => Some(m),
-            Err(e) => {
-                notice = Some(e);
-                None
-            }
-        }
+        register(&hotkey).map(Some)
     };
+    let manager = shortcut.unwrap_or_else(|e| {
+        notice = Some(e);
+        None
+    });
 
     let visible = !background || oneshot;
     let mut vp = egui::ViewportBuilder::default()
@@ -142,8 +157,13 @@ fn gui(background: bool) -> eframe::Result {
     )
 }
 
+use config::DEFAULT_KEY;
+
 fn register(key: &str) -> Result<global_hotkey::GlobalHotKeyManager, String> {
-    let hk: global_hotkey::hotkey::HotKey = key.parse().map_err(|_| format!("Pintasan \"{key}\" tidak dikenali. Contoh yang benar: Alt+Space"))?;
+    // Pustakanya hanya mengenal "Super" untuk tombol Windows.
+    let norm = key.split('+').map(|k| if k.trim().eq_ignore_ascii_case("win") { "Super" } else { k.trim() }).collect::<Vec<_>>().join("+");
+    let hk: global_hotkey::hotkey::HotKey =
+        norm.parse().map_err(|_| format!("Pintasan \"{key}\" tidak dikenali. Contoh yang benar: {DEFAULT_KEY}"))?;
     let m = global_hotkey::GlobalHotKeyManager::new().map_err(|e| format!("Pintasan tidak bisa dipasang: {e}"))?;
     m.register(hk).map_err(|_| format!("{key} sudah dipakai aplikasi lain. Ganti di Pengaturan Kilat."))?;
     Ok(m)

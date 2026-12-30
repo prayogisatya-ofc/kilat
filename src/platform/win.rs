@@ -290,6 +290,17 @@ pub fn cursor() -> Option<(i32, i32)> {
 
 pub fn cleanup() {}
 
+pub fn can_set_shortcut() -> bool {
+    false
+}
+pub fn ensure_shortcut(_: &str) -> Result<(), String> {
+    Ok(())
+}
+pub fn install_shortcut(_: &str) -> Result<(), String> {
+    Err("Di Windows, ganti pintasan lewat Pengaturan Kilat.".into())
+}
+pub fn remove_shortcut() {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

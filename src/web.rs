@@ -82,7 +82,7 @@ mod tests {
     #[test]
     fn isi_pola() {
         assert_eq!(fill("https://x/?q={q}&z=1", "kopi & susu é"), "https://x/?q=kopi%20%26%20susu%20%C3%A9&z=1");
-        let c: Config = toml::from_str(crate::config::DEFAULT_TOML).unwrap();
+        let c: Config = toml::from_str(&crate::config::default_toml()).unwrap();
         assert_eq!(site(&c, "yt lofi hip hop").unwrap().2, "lofi hip hop");
         assert!(site(&c, "yt ").is_none());
         assert_eq!(host("https://www.detik.com/a?b"), "detik.com");

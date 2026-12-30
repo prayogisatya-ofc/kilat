@@ -94,6 +94,7 @@ pub enum Sys {
     Settings,
     Reindex,
     Autostart,
+    Shortcut,
     Quit,
 }
 

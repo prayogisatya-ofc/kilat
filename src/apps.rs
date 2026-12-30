@@ -92,6 +92,10 @@ pub mod linux {
                 }
             } else if let Some(stem) = n.strip_suffix(".desktop") {
                 let id = format!("{prefix}{stem}");
+                // Mencari Kilat di dalam Kilat tidak ada gunanya.
+                if id == "kilat" {
+                    continue;
+                }
                 // Versi pengguna menimpa versi sistem, termasuk bila disembunyikan.
                 if !seen.insert(id.clone()) {
                     continue;
