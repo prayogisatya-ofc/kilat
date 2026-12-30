@@ -1,0 +1,16 @@
+name: Usulan fitur
+description: Ide untuk membuat Kilat lebih berguna
+labels: [enhancement]
+body:
+  - type: textarea
+    id: kebutuhan
+    attributes:
+      label: Kebutuhannya apa?
+      description: Ceritakan situasi yang sekarang sulit dilakukan.
+    validations:
+      required: true
+  - type: textarea
+    id: usulan
+    attributes:
+      label: Usulan Anda
+      description: Bagaimana sebaiknya fitur ini bekerja?

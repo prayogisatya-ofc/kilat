@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Celah keamanan
+    url: https://github.com/prayogisatya-ofc/kilat/security/policy
+    about: Jangan laporkan di issue publik. Baca cara melapornya di sini.

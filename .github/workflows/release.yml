@@ -1,0 +1,84 @@
+name: Release
+
+# Push tag versi (misalnya v0.1.0) membuat draft release berisi aplikasi Windows dan Linux.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            nama: windows-x86_64
+          - os: ubuntu-22.04 # sistem tertua yang didukung, supaya jalan di sana juga
+            nama: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cek tag sama dengan versi di Cargo.toml
+        run: |
+          versi=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          test "$GITHUB_REF_NAME" = "v$versi"
+          echo "NAMA=kilat-$versi-${{ matrix.nama }}" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - run: cargo test --release --locked
+
+      - run: cargo build --release --locked
+
+      - name: Kemas
+        run: |
+          mkdir -p "$NAMA" dist
+          cp -r README.md CHANGELOG.md LICENSE licenses docs "$NAMA/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/kilat.exe "$NAMA/"
+            7z a "dist/$NAMA.zip" "$NAMA"
+          else
+            mkdir "$NAMA/assets"
+            cp assets/kilat.svg "$NAMA/assets/"
+            cp target/release/kilat pasang.sh "$NAMA/"
+            tar czf "dist/$NAMA.tar.gz" "$NAMA"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.nama }}
+          path: dist/*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Buat draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > catatan.md <<'CATATAN'
+          **Windows 10/11:** ekstrak file `.zip` ke folder yang tetap, lalu klik dua kali `kilat.exe`. Kalau muncul peringatan "Unknown publisher", pilih *More info*, lalu *Run anyway*.
+
+          **Linux:** ekstrak file `.tar.gz`, lalu jalankan `./pasang.sh`.
+          CATATAN
+          (cd dist && sha256sum kilat-* > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --draft --title "Kilat $GITHUB_REF_NAME" --notes-file catatan.md --generate-notes dist/*

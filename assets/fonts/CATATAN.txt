@@ -1,0 +1,3 @@
+PlusJakartaSans-*.ttf digabung dari subset latin dan latin-ext (@fontsource/plus-jakarta-sans 6.0.1),
+dengan spasi antarkata sedikit dilebarkan agar terbaca di ukuran kecil. Lisensi SIL OFL 1.1.
+Phosphor*.ttf berasal dari @phosphor-icons/web 2.1.2, lisensi MIT.
